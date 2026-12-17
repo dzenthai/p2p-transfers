@@ -2,7 +2,10 @@ package main
 
 import (
 	"account/internal/config"
+	"account/internal/postgres"
 	"account/internal/server"
+	"account/internal/user"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
@@ -20,7 +23,19 @@ func run() error {
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	srv := server.NewServer(cfg, logger)
+	db, err := postgres.OpenDB(cfg.DB)
+	if err != nil {
+		return err
+	}
+	defer func(db *sql.DB) {
+		_ = db.Close()
+	}(db)
+
+	userStore := user.NewStore(db)
+
+	userHandler := user.NewHandler(logger, userStore)
+
+	srv := server.NewServer(cfg, logger, userHandler)
 
 	return srv.Serve()
 }

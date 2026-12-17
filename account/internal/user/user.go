@@ -1,6 +1,7 @@
 package user
 
 import (
+	"database/sql"
 	"errors"
 	"time"
 
@@ -44,4 +45,12 @@ func (p *password) Matches(plaintext string) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+type Store struct {
+	db *sql.DB
+}
+
+func NewStore(db *sql.DB) *Store {
+	return &Store{db: db}
 }

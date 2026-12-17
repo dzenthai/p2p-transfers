@@ -2,6 +2,7 @@ package server
 
 import (
 	"account/internal/config"
+	"account/internal/user"
 	"context"
 	"errors"
 	"fmt"
@@ -15,21 +16,23 @@ import (
 )
 
 type Server struct {
-	cfg    config.Config
-	logger *slog.Logger
+	cfg         config.Config
+	logger      *slog.Logger
+	userHandler *user.Handler
 }
 
-func NewServer(cfg config.Config, logger *slog.Logger) *Server {
+func NewServer(cfg config.Config, logger *slog.Logger, userHandler *user.Handler) *Server {
 	return &Server{
-		cfg:    cfg,
-		logger: logger,
+		cfg:         cfg,
+		logger:      logger,
+		userHandler: userHandler,
 	}
 }
 
 func (s *Server) Serve() error {
 	srv := http.Server{
-		Addr:              fmt.Sprintf(":%d", s.cfg.Port),
-		Handler:           nil,
+		Addr:              fmt.Sprintf(":%d", s.cfg.AppPort),
+		Handler:           s.routes(),
 		ReadTimeout:       5 * time.Minute,
 		ReadHeaderTimeout: 10 * time.Second,
 		WriteTimeout:      2 * time.Minute,
@@ -62,7 +65,7 @@ func (s *Server) Serve() error {
 		return err
 	}
 
-	s.logger.Info("starting server", "addr", l.Addr(), "env", s.cfg.Env)
+	s.logger.Info("starting server", "addr", l.Addr(), "env", s.cfg.AppEnv)
 
 	err = srv.Serve(l)
 	if !errors.Is(err, http.ErrServerClosed) {
