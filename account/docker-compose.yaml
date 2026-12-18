@@ -1,0 +1,15 @@
+services:
+  account-postgres:
+    image: postgres:17-alpine
+    container_name: account-postgres
+    environment:
+      POSTGRES_USER: dzenthai
+      POSTGRES_PASSWORD: pa55word
+      POSTGRES_DB: account
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
