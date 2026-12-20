@@ -21,7 +21,11 @@ type Server struct {
 	userHandler *user.Handler
 }
 
-func NewServer(cfg config.Config, logger *slog.Logger, userHandler *user.Handler) *Server {
+func NewServer(
+	cfg config.Config,
+	logger *slog.Logger,
+	userHandler *user.Handler,
+) *Server {
 	return &Server{
 		cfg:         cfg,
 		logger:      logger,

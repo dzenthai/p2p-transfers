@@ -12,7 +12,7 @@ import (
 
 type Envelope map[string]any
 
-func WriteJSON(w http.ResponseWriter, body any, status int, header http.Header) error {
+func WriteJSON(w http.ResponseWriter, status int, body any, header http.Header) error {
 	j, err := json.Marshal(body)
 	if err != nil {
 		return err

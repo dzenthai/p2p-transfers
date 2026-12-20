@@ -2,6 +2,7 @@ package user
 
 import (
 	"account/internal/jsonutil"
+	"account/internal/mailer"
 	"account/internal/validator"
 	"errors"
 	"log/slog"
@@ -10,12 +11,18 @@ import (
 
 type Handler struct {
 	logger    *slog.Logger
+	mailer    *mailer.Mailer
 	userStore *Store
 }
 
-func NewHandler(logger *slog.Logger, userStore *Store) *Handler {
+func NewHandler(
+	logger *slog.Logger,
+	mailer *mailer.Mailer,
+	userStore *Store,
+) *Handler {
 	return &Handler{
 		logger:    logger,
+		mailer:    mailer,
 		userStore: userStore,
 	}
 }
@@ -51,12 +58,26 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch err = h.userStore.Insert(&u); {
-	case errors.Is(err, ErrDuplicateEmail):
-		jsonutil.BadRequestResponse(w, err)
+	err = h.userStore.Insert(&u)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrDuplicateEmail):
+			jsonutil.BadRequestResponse(w, err)
+		default:
+			jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		}
 		return
-	default:
+	}
+
+	go func() {
+		err = h.mailer.SendVerification(u.Email, "")
+		if err != nil {
+			return
+		}
+	}()
+
+	err = jsonutil.WriteJSON(w, http.StatusAccepted, jsonutil.Envelope{"message": "check your email to complete registration"}, nil)
+	if err != nil {
 		jsonutil.ServerErrorResponse(w, r, err, h.logger)
-		return
 	}
 }

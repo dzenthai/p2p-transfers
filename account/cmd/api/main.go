@@ -2,6 +2,7 @@ package main
 
 import (
 	"account/internal/config"
+	"account/internal/mailer"
 	"account/internal/postgres"
 	"account/internal/server"
 	"account/internal/user"
@@ -31,9 +32,11 @@ func run() error {
 		_ = db.Close()
 	}(db)
 
+	mlr := mailer.New(logger, cfg.MailerAPIKey, cfg.MailerSender)
+
 	userStore := user.NewStore(db)
 
-	userHandler := user.NewHandler(logger, userStore)
+	userHandler := user.NewHandler(logger, mlr, userStore)
 
 	srv := server.NewServer(cfg, logger, userHandler)
 
