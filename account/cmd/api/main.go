@@ -5,11 +5,13 @@ import (
 	"account/internal/mailer"
 	"account/internal/postgres"
 	"account/internal/server"
+	"account/internal/token"
 	"account/internal/user"
 	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 )
 
 func main() {
@@ -24,6 +26,8 @@ func run() error {
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
+	var wg sync.WaitGroup
+
 	db, err := postgres.OpenDB(cfg.DB)
 	if err != nil {
 		return err
@@ -34,11 +38,13 @@ func run() error {
 
 	mlr := mailer.New(logger, cfg.MailerAPIKey, cfg.MailerSender)
 
+	tokenStore := token.NewStore(db)
+
 	userStore := user.NewStore(db)
 
-	userHandler := user.NewHandler(logger, mlr, userStore)
+	userHandler := user.NewHandler(logger, &wg, mlr, userStore, tokenStore)
 
-	srv := server.NewServer(cfg, logger, userHandler)
+	srv := server.NewServer(cfg, logger, &wg, userHandler)
 
 	return srv.Serve()
 }

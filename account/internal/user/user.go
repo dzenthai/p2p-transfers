@@ -76,6 +76,7 @@ func NewStore(db *sql.DB) *Store {
 func (s *Store) Insert(user *User) error {
 	query := `
 		INSERT INTO users
+		(email, password_hash)
     	VALUES($1, $2)
     	RETURNING id, verified, created_at, updated_at, version`
 
@@ -83,7 +84,8 @@ func (s *Store) Insert(user *User) error {
 	defer cancel()
 
 	err := s.db.QueryRowContext(
-		ctx, query,
+		ctx,
+		query,
 		user.Email,
 		user.Password.hash,
 	).Scan(

@@ -1,46 +1,63 @@
 package user
 
 import (
+	"account/internal/background"
 	"account/internal/jsonutil"
 	"account/internal/mailer"
+	"account/internal/token"
 	"account/internal/validator"
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
+	"time"
 )
 
 type Handler struct {
-	logger    *slog.Logger
-	mailer    *mailer.Mailer
-	userStore *Store
+	logger     *slog.Logger
+	wg         *sync.WaitGroup
+	mailer     *mailer.Mailer
+	userStore  *Store
+	tokenStore *token.Store
 }
 
 func NewHandler(
 	logger *slog.Logger,
+	wg *sync.WaitGroup,
 	mailer *mailer.Mailer,
 	userStore *Store,
+	tokenStore *token.Store,
 ) *Handler {
 	return &Handler{
-		logger:    logger,
-		mailer:    mailer,
-		userStore: userStore,
+		logger:     logger,
+		wg:         wg,
+		mailer:     mailer,
+		userStore:  userStore,
+		tokenStore: tokenStore,
 	}
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email         string `json:"email"`
-		PassPlaintext string `json:"passPlaintext"`
+		PassPlaintext string `json:"password"`
 	}
 
 	err := jsonutil.ReadJSON(w, r, &input)
 	if err != nil {
-		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		jsonutil.BadRequestResponse(w, err)
 		return
 	}
 
 	u := User{
 		Email: input.Email,
+	}
+
+	err = u.Password.Set(input.PassPlaintext)
+	if err != nil {
+		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		return
 	}
 
 	v := validator.New()
@@ -49,12 +66,6 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 
 	if !v.Valid() {
 		jsonutil.FailedValidationResponse(w, v.Errors)
-		return
-	}
-
-	err = u.Password.Set(input.PassPlaintext)
-	if err != nil {
-		jsonutil.ServerErrorResponse(w, r, err, h.logger)
 		return
 	}
 
@@ -69,15 +80,34 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	go func() {
-		err = h.mailer.SendVerification(u.Email, "")
-		if err != nil {
-			return
-		}
-	}()
+	h.sendVerificationEmail(u)
 
 	err = jsonutil.WriteJSON(w, http.StatusAccepted, jsonutil.Envelope{"message": "check your email to complete registration"}, nil)
 	if err != nil {
 		jsonutil.ServerErrorResponse(w, r, err, h.logger)
 	}
+}
+
+func (h *Handler) sendVerificationEmail(user User) {
+	background.Run(h.wg, h.logger, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		vry, err := token.NewVerification(user.ID, 5*time.Minute)
+		if err != nil {
+			h.logger.Error("failed to create verification token", "err", err)
+			return
+		}
+
+		err = h.tokenStore.CreateVerification(ctx, vry)
+		if err != nil {
+			h.logger.Error("failed to save verification token", "err", err)
+			return
+		}
+
+		err = h.mailer.SendVerification(user.Email, vry.Plaintext)
+		if err != nil {
+			h.logger.Error("failed to send verification email", "err", err)
+			return
+		}
+	})
 }

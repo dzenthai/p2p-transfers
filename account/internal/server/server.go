@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -18,17 +19,20 @@ import (
 type Server struct {
 	cfg         config.Config
 	logger      *slog.Logger
+	wg          *sync.WaitGroup
 	userHandler *user.Handler
 }
 
 func NewServer(
 	cfg config.Config,
 	logger *slog.Logger,
+	wg *sync.WaitGroup,
 	userHandler *user.Handler,
 ) *Server {
 	return &Server{
 		cfg:         cfg,
 		logger:      logger,
+		wg:          wg,
 		userHandler: userHandler,
 	}
 }
@@ -55,13 +59,19 @@ func (s *Server) Serve() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 
+		err := srv.Shutdown(ctx)
+		if err != nil {
+			shutdownErr <- err
+			return
+		}
+
 		s.logger.Info("completing background tasks", "addr", srv.Addr)
 
-		err := srv.Shutdown(ctx)
+		s.wg.Wait()
 
 		s.logger.Info("the server has stopped")
 
-		shutdownErr <- err
+		shutdownErr <- nil
 	}()
 
 	l, err := net.Listen("tcp", srv.Addr)
