@@ -6,7 +6,11 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base32"
+	"strconv"
 	"time"
+	"uuid"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type Token struct {
@@ -47,7 +51,7 @@ func New(userID int64, scope Scope, ttl time.Duration, len int) (*Token, error) 
 
 	token.Plaintext = base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(randBytes)
 
-	hash := sha256.New().Sum([]byte(token.Plaintext))
+	hash := sha256.Sum256([]byte(token.Plaintext))
 
 	token.Hash = hash[:]
 
@@ -74,4 +78,29 @@ func (s *Store) CreateVerification(ctx context.Context, token *Token) error {
 	_, err := s.db.ExecContext(ctx, query, args...)
 
 	return err
+}
+
+func (s *Store) DeleteTokenByUserID(ctx context.Context, userID int64, scope Scope) error {
+	query := `DELETE FROM tokens WHERE user_id = $1 AND scope = $2`
+
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	_, err := s.db.ExecContext(ctx, query, userID, scope)
+
+	return err
+}
+
+func GenerateJWT(userID int64, expiresAt time.Duration, secretKey string) (string, error) {
+	claims := jwt.RegisteredClaims{
+		Issuer:    "auth",
+		Subject:   strconv.FormatInt(userID, 10),
+		ExpiresAt: &jwt.NumericDate{Time: time.Now().Add(expiresAt)},
+		IssuedAt:  &jwt.NumericDate{Time: time.Now()},
+		ID:        uuid.New().String(),
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+
+	return token.SignedString([]byte(secretKey))
 }

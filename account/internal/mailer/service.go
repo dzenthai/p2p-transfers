@@ -26,7 +26,7 @@ func (m *Mailer) SendVerification(email, code string) error {
 		return err
 	}
 
-	return m.sendEmail(data.Subject, html, email)
+	return m.sendEmail(data.Subject, html, email, "code", code)
 }
 
 func (m *Mailer) SendExistingAccount(email string) error {

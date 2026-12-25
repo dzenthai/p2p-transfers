@@ -1,6 +1,7 @@
 package mailer
 
 import (
+	"account/internal/config"
 	"bytes"
 	"embed"
 	"fmt"
@@ -14,16 +15,16 @@ import (
 var tmpl embed.FS
 
 type Mailer struct {
+	cfg    config.Config
 	logger *slog.Logger
 	client *resend.Client
-	sender string
 }
 
-func New(logger *slog.Logger, apiKey string, sender string) *Mailer {
+func New(cfg config.Config, logger *slog.Logger) *Mailer {
 	return &Mailer{
+		cfg:    cfg,
 		logger: logger,
-		client: resend.NewClient(apiKey),
-		sender: sender,
+		client: resend.NewClient(cfg.MailerAPIKey),
 	}
 }
 
@@ -43,11 +44,16 @@ func renderTemplate(tmplFile string, data any) (string, error) {
 	return html.String(), nil
 }
 
-func (m *Mailer) sendEmail(subject, html, recipient string) error {
+func (m *Mailer) sendEmail(subject, html, recipient string, details ...string) error {
+
+	if m.cfg.AppEnv != "prod" {
+		m.logger.Info("mailer dev/stage mode", "subject", subject, "recipient", recipient, details)
+		return nil
+	}
 
 	params := &resend.SendEmailRequest{
 		To:      []string{recipient},
-		From:    m.sender,
+		From:    m.cfg.MailerSender,
 		Subject: subject,
 		Html:    html,
 	}

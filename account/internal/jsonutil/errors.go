@@ -1,6 +1,8 @@
 package jsonutil
 
 import (
+	"account/internal/token"
+	"fmt"
 	"log/slog"
 	"net/http"
 )
@@ -21,4 +23,14 @@ func BadRequestResponse(w http.ResponseWriter, err error) {
 
 func FailedValidationResponse(w http.ResponseWriter, errors map[string]string) {
 	errorResponse(w, http.StatusBadRequest, errors)
+}
+
+func InvalidTokenResponse(w http.ResponseWriter, scope token.Scope) {
+	message := fmt.Sprintf("invalid %s token", scope)
+	errorResponse(w, http.StatusNotFound, message)
+}
+
+func EditConflictResponse(w http.ResponseWriter) {
+	message := "edit conflict"
+	errorResponse(w, http.StatusConflict, message)
 }

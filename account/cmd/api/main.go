@@ -36,7 +36,7 @@ func run() error {
 		_ = db.Close()
 	}(db)
 
-	mlr := mailer.New(logger, cfg.MailerAPIKey, cfg.MailerSender)
+	mlr := mailer.New(cfg, logger)
 
 	tokenStore := token.NewStore(db)
 
