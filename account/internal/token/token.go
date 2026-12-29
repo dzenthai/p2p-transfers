@@ -25,6 +25,7 @@ type Scope string
 
 const (
 	Verification Scope = "verification"
+	Refresh      Scope = "refresh"
 )
 
 type Store struct {
@@ -62,6 +63,10 @@ func NewVerification(userID int64, ttl time.Duration) (*Token, error) {
 	return New(userID, Verification, ttl, 16)
 }
 
+func NewRefresh(userID int64, ttl time.Duration) (*Token, error) {
+	return New(userID, Refresh, ttl, 32)
+}
+
 func (s *Store) CreateVerification(ctx context.Context, token *Token) error {
 	query := `
 		INSERT INTO tokens (user_id, token_hash, scope, expires_at)
@@ -70,6 +75,16 @@ func (s *Store) CreateVerification(ctx context.Context, token *Token) error {
 		WHERE scope = 'verification'
 		DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at  = EXCLUDED.expires_at`
 
+	return s.create(ctx, query, token)
+}
+
+func (s *Store) CreateRefresh(ctx context.Context, token *Token) error {
+	query := `INSERT INTO tokens (user_id, token_hash, scope, expires_at) VALUES ($1, $2, $3, $4)`
+
+	return s.create(ctx, query, token)
+}
+
+func (s *Store) create(ctx context.Context, query string, token *Token) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 

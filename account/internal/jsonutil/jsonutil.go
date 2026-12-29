@@ -20,7 +20,7 @@ func WriteJSON(w http.ResponseWriter, status int, body any, header http.Header) 
 
 	j = append(j, '\n')
 
-	maps.Copy(header, w.Header())
+	maps.Copy(w.Header(), header)
 
 	w.Header().Add("Content-Type", "application/json")
 	w.WriteHeader(status)

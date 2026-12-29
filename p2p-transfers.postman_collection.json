@@ -1,0 +1,160 @@
+{
+  "info": {
+    "_postman_id": "eb0c0474-90cd-45be-bba5-39b404c49a14",
+    "name": "p2p-transfers",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "35145925"
+  },
+  "item": [
+    {
+      "name": "account",
+      "item": [
+        {
+          "name": "localhost:4000/v1/auth",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"email\": \"dzenthai@example.com\",\r\n    \"password\": \"pa55word\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "localhost:4000/v1/auth",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "v1",
+                "auth"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "localhost:4000/v1/users/register",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"email\": \"dzenthai@example.com\",\r\n    \"password\": \"pa55word\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "localhost:4000/v1/users/register",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "v1",
+                "users",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "localhost:4000/v1/users/verify",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"code\": \"\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "localhost:4000/v1/users/verify",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "v1",
+                "users",
+                "verify"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "localhost:4000/v1/users/verify/resend",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"email\": \"dzenthai@example.com\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "localhost:4000/v1/users/verify/resend",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "v1",
+                "users",
+                "verify",
+                "resend"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "localhost:4000/v1/auth/refresh",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"token\": \"\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "localhost:4000/v1/auth/refresh",
+              "host": [
+                "localhost"
+              ],
+              "port": "4000",
+              "path": [
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

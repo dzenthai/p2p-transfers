@@ -2,6 +2,7 @@ package user
 
 import (
 	"account/internal/background"
+	"account/internal/config"
 	"account/internal/jsonutil"
 	"account/internal/mailer"
 	"account/internal/token"
@@ -17,6 +18,7 @@ import (
 type Handler struct {
 	logger     *slog.Logger
 	wg         *sync.WaitGroup
+	cfg        config.Config
 	mailer     *mailer.Mailer
 	userStore  *Store
 	tokenStore *token.Store
@@ -25,6 +27,7 @@ type Handler struct {
 func NewHandler(
 	logger *slog.Logger,
 	wg *sync.WaitGroup,
+	cfg config.Config,
 	mailer *mailer.Mailer,
 	userStore *Store,
 	tokenStore *token.Store,
@@ -32,6 +35,7 @@ func NewHandler(
 	return &Handler{
 		logger:     logger,
 		wg:         wg,
+		cfg:        cfg,
 		mailer:     mailer,
 		userStore:  userStore,
 		tokenStore: tokenStore,
@@ -50,6 +54,16 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	v := validator.New()
+
+	ValidateEmail(v, input.Email)
+	ValidatePassword(v, input.PassPlaintext)
+
+	if !v.Valid() {
+		jsonutil.FailedValidationResponse(w, v.Errors)
+		return
+	}
+
 	u := User{
 		Email: input.Email,
 	}
@@ -57,15 +71,6 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	err = u.Password.Set(input.PassPlaintext)
 	if err != nil {
 		jsonutil.ServerErrorResponse(w, r, err, h.logger)
-		return
-	}
-
-	v := validator.New()
-
-	ValidateUser(v, u)
-
-	if !v.Valid() {
-		jsonutil.FailedValidationResponse(w, v.Errors)
 		return
 	}
 
@@ -178,7 +183,7 @@ func (h *Handler) ResendVerification(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrUserNotFound):
-
+			jsonutil.NotFoundResponse(w)
 		default:
 			jsonutil.ServerErrorResponse(w, r, err, h.logger)
 		}
@@ -186,14 +191,105 @@ func (h *Handler) ResendVerification(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if user.Verified {
-
+		jsonutil.NotFoundResponse(w)
+		return
 	}
 
-	err = h.tokenStore.DeleteTokenByUserID(r.Context(), user.ID, token.Verification)
+	h.sendVerificationEmail(*user)
+}
+
+func (h *Handler) Authenticate(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Email         string `json:"email"`
+		PassPlaintext string `json:"password"`
+	}
+
+	err := jsonutil.ReadJSON(w, r, &input)
+	if err != nil {
+		jsonutil.BadRequestResponse(w, err)
+		return
+	}
+
+	u, err := h.userStore.GetUserByEmail(r.Context(), input.Email)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrUserNotFound):
+			jsonutil.NotFoundResponse(w)
+		default:
+			jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		}
+		return
+	}
+
+	if !u.Verified {
+		jsonutil.NotFoundResponse(w)
+		return
+	}
+
+	ok, err := u.Password.Matches(input.PassPlaintext)
+	if err != nil {
+		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		return
+	}
+	if !ok {
+		jsonutil.NotFoundResponse(w)
+		return
+	}
+
+	h.getTokens(w, r, u)
+}
+
+func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Token string `json:"token"`
+	}
+
+	err := jsonutil.ReadJSON(w, r, &input)
+	if err != nil {
+		jsonutil.BadRequestResponse(w, err)
+		return
+	}
+
+	u, err := h.userStore.GetUserByToken(r.Context(), input.Token, token.Refresh)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrUserNotFound):
+			jsonutil.InvalidTokenResponse(w, token.Refresh)
+		default:
+			jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		}
+		return
+	}
+
+	h.getTokens(w, r, u)
+}
+
+func (h *Handler) getTokens(w http.ResponseWriter, r *http.Request, user *User) {
+	jwt, err := token.GenerateJWT(user.ID, h.cfg.JWTLifetime, h.cfg.JWTSecret)
 	if err != nil {
 		jsonutil.ServerErrorResponse(w, r, err, h.logger)
 		return
 	}
 
-	h.sendVerificationEmail(*user)
+	refresh, err := token.NewRefresh(user.ID, h.cfg.RefreshLifetime)
+	if err != nil {
+		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		return
+	}
+
+	err = h.tokenStore.CreateRefresh(r.Context(), refresh)
+	if err != nil {
+		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		return
+	}
+
+	resp := jsonutil.Envelope{
+		"access_token":  jwt,
+		"refresh_token": refresh.Plaintext,
+	}
+
+	err = jsonutil.WriteJSON(w, http.StatusOK, resp, nil)
+	if err != nil {
+		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+	}
 }

@@ -18,13 +18,13 @@ var ErrDuplicateEmail = errors.New("duplicate email error")
 var ErrEditConflict = errors.New("edit conflict")
 
 type User struct {
-	ID        int64
-	Email     string
-	Password  password
-	Verified  bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Version   int
+	ID        int64     `json:"id"`
+	Email     string    `json:"email"`
+	Password  password  `json:"-"`
+	Verified  bool      `json:"verified"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Version   int       `json:"version"`
 }
 
 type password struct {
@@ -32,16 +32,15 @@ type password struct {
 	hash      []byte
 }
 
-func ValidateUser(v *validator.Validator, user User) {
-	v.Check(user.Email != "", "email", "must be provided")
-	v.Check(validator.Matches(user.Email, validator.EmailRX), "email", "must be a valid email address")
-	v.Check(*user.Password.plaintext != "", "password", "must be provided")
-	v.Check(len(*user.Password.plaintext) >= 8, "password", "must be at least 8 bytes long")
-	v.Check(len(*user.Password.plaintext) <= 72, "password", "must not be more than 72 bytes long")
+func ValidateEmail(v *validator.Validator, email string) {
+	v.Check(email != "", "email", "must be provided")
+	v.Check(validator.Matches(email, validator.EmailRX), "email", "must be a valid email address")
+}
 
-	if user.Password.hash == nil {
-		panic("missing password hash for user")
-	}
+func ValidatePassword(v *validator.Validator, passPlaintext string) {
+	v.Check(passPlaintext != "", "password", "must be provided")
+	v.Check(len(passPlaintext) >= 8, "password", "must be at least 8 bytes long")
+	v.Check(len(passPlaintext) <= 72, "password", "must not be more than 72 bytes long")
 }
 
 func (p *password) Set(plaintext string) error {
@@ -188,9 +187,9 @@ func (s *Store) Update(ctx context.Context, user *User) error {
 		password_hash = $2,
 		verified = $3,
 		created_at = $4,
-		updated_at =$5,
+		updated_at = NOW(),
 		version = version + 1
-		WHERE id = $6 AND version = $7
+		WHERE id = $5 AND version = $6
 		RETURNING version`
 
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -201,7 +200,6 @@ func (s *Store) Update(ctx context.Context, user *User) error {
 		&user.Password.hash,
 		&user.Verified,
 		&user.CreatedAt,
-		&user.UpdatedAt,
 		&user.ID,
 		&user.Version,
 	}

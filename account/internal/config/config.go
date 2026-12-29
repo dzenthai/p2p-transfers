@@ -12,6 +12,7 @@ type Config struct {
 	DB
 	Mailer
 	JWT
+	RefreshToken
 }
 
 type DB struct {
@@ -27,7 +28,12 @@ type Mailer struct {
 }
 
 type JWT struct {
-	JWTSecret string
+	JWTSecret   string
+	JWTLifetime time.Duration
+}
+
+type RefreshToken struct {
+	RefreshLifetime time.Duration
 }
 
 func Load() Config {
@@ -45,6 +51,9 @@ func Load() Config {
 	flag.StringVar(&cfg.MailerSender, "mailer-sender", env.GetString("MAILER_SENDER", "-"), "mailer sender")
 
 	flag.StringVar(&cfg.JWTSecret, "jwt-secret", env.GetString("JWT_SECRET", "-"), "jwt secret key")
+	flag.DurationVar(&cfg.JWTLifetime, "jwt-lifetime", env.GetDuration("JWT_LIFETIME", 24*time.Hour), "jwt lifetime")
+
+	flag.DurationVar(&cfg.RefreshLifetime, "refresh-lifetime", env.GetDuration("REFRESH_LIFETIME", 96*time.Hour), "refresh token lifetime")
 	flag.Parse()
 
 	return cfg

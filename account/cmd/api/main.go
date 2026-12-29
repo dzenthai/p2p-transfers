@@ -42,7 +42,7 @@ func run() error {
 
 	userStore := user.NewStore(db)
 
-	userHandler := user.NewHandler(logger, &wg, mlr, userStore, tokenStore)
+	userHandler := user.NewHandler(logger, &wg, cfg, mlr, userStore, tokenStore)
 
 	srv := server.NewServer(cfg, logger, &wg, userHandler)
 

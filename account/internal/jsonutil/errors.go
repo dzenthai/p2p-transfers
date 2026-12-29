@@ -17,6 +17,11 @@ func ServerErrorResponse(w http.ResponseWriter, r *http.Request, err error, logg
 	errorResponse(w, http.StatusInternalServerError, message)
 }
 
+func NotFoundResponse(w http.ResponseWriter) {
+	message := "not found"
+	errorResponse(w, http.StatusBadRequest, message)
+}
+
 func BadRequestResponse(w http.ResponseWriter, err error) {
 	errorResponse(w, http.StatusBadRequest, err.Error())
 }
