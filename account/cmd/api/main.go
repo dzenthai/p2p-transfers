@@ -1,6 +1,7 @@
 package main
 
 import (
+	"account/internal/auth"
 	"account/internal/config"
 	"account/internal/mailer"
 	"account/internal/postgres"
@@ -42,9 +43,11 @@ func run() error {
 
 	userStore := user.NewStore(db)
 
-	userHandler := user.NewHandler(logger, &wg, cfg, mlr, userStore, tokenStore)
+	userHandler := user.NewHandler(logger, &wg, mlr, userStore, tokenStore)
 
-	srv := server.NewServer(cfg, logger, &wg, userHandler)
+	authHandler := auth.NewHandler(logger, cfg, userStore, tokenStore)
+
+	srv := server.NewServer(cfg, logger, &wg, userHandler, authHandler)
 
 	return srv.Serve()
 }

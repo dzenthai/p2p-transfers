@@ -1,6 +1,7 @@
 package server
 
 import (
+	"account/internal/auth"
 	"account/internal/config"
 	"account/internal/user"
 	"context"
@@ -21,6 +22,7 @@ type Server struct {
 	logger      *slog.Logger
 	wg          *sync.WaitGroup
 	userHandler *user.Handler
+	authHandler *auth.Handler
 }
 
 func NewServer(
@@ -28,12 +30,14 @@ func NewServer(
 	logger *slog.Logger,
 	wg *sync.WaitGroup,
 	userHandler *user.Handler,
+	authHandler *auth.Handler,
 ) *Server {
 	return &Server{
 		cfg:         cfg,
 		logger:      logger,
 		wg:          wg,
 		userHandler: userHandler,
+		authHandler: authHandler,
 	}
 }
 
