@@ -261,6 +261,17 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	err = h.tokenStore.DeleteTokenByTokenPlaintext(r.Context(), input.Token, token.Refresh)
+	if err != nil {
+		switch {
+		case errors.Is(err, token.ErrNothingToDelete):
+			jsonutil.BadRequestResponse(w, err)
+		default:
+			jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		}
+		return
+	}
+
 	h.getTokens(w, r, u)
 }
 
@@ -292,4 +303,63 @@ func (h *Handler) getTokens(w http.ResponseWriter, r *http.Request, user *User) 
 	if err != nil {
 		jsonutil.ServerErrorResponse(w, r, err, h.logger)
 	}
+}
+
+func (h *Handler) Revoke(w http.ResponseWriter, r *http.Request) {
+	plaintext := r.Header.Get("Authorization")
+
+	v := validator.New()
+
+	token.ValidateRefreshToken(v, plaintext)
+
+	if !v.Valid() {
+		jsonutil.FailedValidationResponse(w, v.Errors)
+		return
+	}
+
+	err := h.tokenStore.DeleteTokenByTokenPlaintext(r.Context(), plaintext, token.Refresh)
+	if err != nil {
+		switch {
+		case errors.Is(err, token.ErrNothingToDelete):
+			jsonutil.BadRequestResponse(w, err)
+		default:
+			jsonutil.ServerErrorResponse(w, r, err, h.logger)
+
+		}
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+}
+
+func (h *Handler) RevokeAll(w http.ResponseWriter, r *http.Request) {
+	plaintext := r.Header.Get("Authorization")
+
+	v := validator.New()
+
+	token.ValidateRefreshToken(v, plaintext)
+
+	if !v.Valid() {
+		jsonutil.FailedValidationResponse(w, v.Errors)
+		return
+	}
+
+	u, err := h.userStore.GetUserByToken(r.Context(), plaintext, token.Refresh)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrUserNotFound):
+			jsonutil.NotFoundResponse(w)
+		default:
+			jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		}
+		return
+	}
+
+	err = h.tokenStore.DeleteTokenByUserID(r.Context(), u.ID, token.Refresh)
+	if err != nil {
+		jsonutil.ServerErrorResponse(w, r, err, h.logger)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
 }

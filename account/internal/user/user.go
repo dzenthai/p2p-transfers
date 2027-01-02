@@ -37,10 +37,10 @@ func ValidateEmail(v *validator.Validator, email string) {
 	v.Check(validator.Matches(email, validator.EmailRX), "email", "must be a valid email address")
 }
 
-func ValidatePassword(v *validator.Validator, passPlaintext string) {
-	v.Check(passPlaintext != "", "password", "must be provided")
-	v.Check(len(passPlaintext) >= 8, "password", "must be at least 8 bytes long")
-	v.Check(len(passPlaintext) <= 72, "password", "must not be more than 72 bytes long")
+func ValidatePassword(v *validator.Validator, plaintext string) {
+	v.Check(plaintext != "", "password", "must be provided")
+	v.Check(len(plaintext) >= 8, "password", "must be at least 8 bytes long")
+	v.Check(len(plaintext) <= 72, "password", "must not be more than 72 bytes long")
 }
 
 func (p *password) Set(plaintext string) error {

@@ -12,5 +12,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/auth", s.userHandler.Authenticate)
 	mux.HandleFunc("POST /v1/auth/refresh", s.userHandler.RefreshToken)
 
+	mux.HandleFunc("DELETE /v1/auth/revoke-all", s.userHandler.RevokeAll)
+	mux.HandleFunc("DELETE /v1/auth/revoke", s.userHandler.Revoke)
+
 	return mux
 }
